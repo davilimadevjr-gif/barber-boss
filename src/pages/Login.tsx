@@ -275,7 +275,7 @@ const Login = () => {
                   {/* Submit */}
                   <button
                     type="submit"
-                    disabled={isSubmitting || isLoading}
+                    disabled={isSubmitting}
                     className="w-full py-3.5 rounded-xl gold-gradient text-primary-foreground font-semibold text-base hover:opacity-90 transition-all duration-200 shadow-md hover:shadow-lg mt-2 disabled:opacity-50"
                     id="login-submit"
                   >
