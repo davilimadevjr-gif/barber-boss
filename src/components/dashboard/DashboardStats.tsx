@@ -4,16 +4,19 @@ import { DollarSign, Calendar, Users, TrendingUp, ArrowUpRight, ArrowDownRight }
 interface DashboardStatsProps {
   appointmentCount: number;
   revenue: number;
+  projectedRevenue: number;
+  totalClients: number;
+  pendingOrders: number;
 }
 
-const DashboardStats = ({ appointmentCount, revenue }: DashboardStatsProps) => {
+const DashboardStats = ({ appointmentCount, revenue, projectedRevenue, totalClients, pendingOrders }: DashboardStatsProps) => {
   const ticketMedio = appointmentCount > 0 ? Math.round(revenue / appointmentCount) : 0;
 
   const stats = [
-    { label: "Faturamento", value: `R$ ${revenue.toLocaleString("pt-BR")}`, change: "+12%", up: true, icon: DollarSign },
+    { label: "Faturamento Real", value: `R$ ${revenue.toLocaleString("pt-BR")}`, change: "+12%", up: true, icon: DollarSign },
+    { label: "Faturamento Previsto", value: `R$ ${projectedRevenue.toLocaleString("pt-BR")}`, change: "+15%", up: true, icon: TrendingUp },
     { label: "Agendamentos", value: String(appointmentCount), change: "+8%", up: true, icon: Calendar },
-    { label: "Clientes Ativos", value: "189", change: "+5%", up: true, icon: Users },
-    { label: "Ticket Médio", value: `R$ ${ticketMedio}`, change: ticketMedio > 60 ? "+3%" : "-2%", up: ticketMedio > 60, icon: TrendingUp },
+    { label: "Clientes", value: String(totalClients), change: "+5%", up: true, icon: Users },
   ];
 
   return (

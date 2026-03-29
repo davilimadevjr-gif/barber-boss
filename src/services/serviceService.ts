@@ -89,8 +89,8 @@ export async function deleteService(id: string): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
-export async function getActiveServices(): Promise<Service[]> {
-  const tenantId = await getTenantId()
+export async function getActiveServices(pTenantId?: string): Promise<Service[]> {
+  const tenantId = pTenantId || await getTenantId()
   const { data, error } = await supabase
     .from('services')
     .select('*')

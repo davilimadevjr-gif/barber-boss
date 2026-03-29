@@ -24,8 +24,8 @@ function mapBarber(row: Record<string, unknown>): Barber {
   }
 }
 
-export async function getBarbers(): Promise<Barber[]> {
-  const tenantId = await getTenantId()
+export async function getBarbers(pTenantId?: string): Promise<Barber[]> {
+  const tenantId = pTenantId || await getTenantId()
   const { data, error } = await supabase
     .from('barbers')
     .select('*')

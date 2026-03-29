@@ -2,6 +2,81 @@ import { supabase } from '@/integrations/supabase/client'
 import { getTenantId } from '@/lib/supabaseHelpers'
 import type { Appointment, CutHistoryItem } from '@/types'
 
+/**
+ * Get the clients.id for the currently logged-in user (by profile_id)
+ */
+export async function getMyClientId(): Promise<string | null> {
+  // @ts-ignore - types are updated but lint may be stale
+  const { data, error } = await supabase.rpc('get_my_client_id')
+  if (error || !data) return null
+  return data as string
+}
+
+/**
+ * Ensures the current user has a record in the 'clients' table.
+ * Useful for admins who want to test the client flow.
+ */
+export async function ensureClientProfile(pTenantId?: string): Promise<string> {
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Usuário não autenticado')
+
+  // Check if client record already exists
+  const existingClientId = await getMyClientId()
+  if (existingClientId) return existingClientId
+
+  // Get profile data to replicate in clients table
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', user.id)
+    .single()
+
+  if (!profile) throw new Error('Perfil não encontrado')
+
+  const tenantId = pTenantId || await getTenantId()
+
+  // Create client record
+  const { data: newClient, error: insertError } = await supabase
+    .from('clients')
+    .insert({
+      tenant_id: tenantId,
+      profile_id: user.id,
+      name: profile.full_name,
+      phone: profile.phone || '',
+      email: profile.email || user.email || '',
+      birthday: profile.birthday || null,
+    })
+    .select('id')
+    .single()
+
+  if (insertError) throw new Error(insertError.message)
+  return newClient.id
+}
+
+/**
+ * Creates a client record for a guest (no profile_id).
+ */
+export async function createGuestClient(client: {
+  tenantId: string
+  name: string
+  phone: string
+  email?: string
+}): Promise<string> {
+  const { data, error } = await supabase
+    .from('clients')
+    .insert({
+      tenant_id: client.tenantId,
+      name: client.name,
+      phone: client.phone,
+      email: client.email || '',
+    })
+    .select('id')
+    .single()
+
+  if (error) throw new Error(error.message)
+  return data.id
+}
+
 function mapAppointment(row: Record<string, unknown>): Appointment {
   const barberData = row.barbers as Record<string, unknown> | null
   const clientData = row.clients as Record<string, unknown> | null
@@ -31,7 +106,7 @@ const SELECT_WITH_JOINS = `
   services!appointments_service_id_fkey(name)
 `
 
-export async function getAppointments(date?: string): Promise<Appointment[]> {
+export async function getAppointments(filters?: { date?: string; from?: string; to?: string }): Promise<Appointment[]> {
   const tenantId = await getTenantId()
   let query = supabase
     .from('appointments')
@@ -40,8 +115,14 @@ export async function getAppointments(date?: string): Promise<Appointment[]> {
     .order('appointment_date', { ascending: false })
     .order('appointment_time', { ascending: true })
 
-  if (date) {
-    query = query.eq('appointment_date', date)
+  if (filters?.date) {
+    query = query.eq('appointment_date', filters.date)
+  }
+  if (filters?.from) {
+    query = query.gte('appointment_date', filters.from)
+  }
+  if (filters?.to) {
+    query = query.lte('appointment_date', filters.to)
   }
 
   const { data, error } = await query
@@ -49,11 +130,20 @@ export async function getAppointments(date?: string): Promise<Appointment[]> {
   return (data || []).map(mapAppointment)
 }
 
-export async function getUpcomingAppointments(clientId: string): Promise<Appointment[]> {
+export async function getUpcomingAppointments(profileId: string): Promise<Appointment[]> {
+  // Look up the client record for this profile
+  const { data: clientRow } = await supabase
+    .from('clients')
+    .select('id')
+    .eq('profile_id', profileId)
+    .single()
+
+  if (!clientRow?.id) return []
+
   const { data, error } = await supabase
     .from('appointments')
     .select(SELECT_WITH_JOINS)
-    .eq('client_id', clientId)
+    .eq('client_id', clientRow.id)
     .in('status', ['pending', 'confirmed'])
     .order('appointment_date', { ascending: true })
     .order('appointment_time', { ascending: true })
@@ -81,8 +171,8 @@ export async function createAppointment(apt: {
   time: string
   duration: number
   value: number
-}): Promise<Appointment> {
-  const tenantId = await getTenantId()
+}, pTenantId?: string): Promise<Appointment> {
+  const tenantId = pTenantId || await getTenantId()
   const { data, error } = await supabase
     .from('appointments')
     .insert({
@@ -133,7 +223,7 @@ export async function deleteAppointment(id: string): Promise<void> {
 
 export async function getTodayAppointments(): Promise<Appointment[]> {
   const today = new Date().toISOString().split('T')[0]
-  return getAppointments(today)
+  return getAppointments({ date: today })
 }
 
 export async function getAppointmentsByBarber(barberId: string, date: string): Promise<Appointment[]> {
@@ -204,8 +294,13 @@ export async function getClientCutHistory(clientId: string): Promise<CutHistoryI
   })
 }
 
-export async function getAvailableSlots(barberId: string, date: string, duration: number = 30): Promise<string[]> {
-  const tenantId = await getTenantId()
+export async function getAvailableSlots(
+  barberId: string, 
+  date: string, 
+  duration: number = 30,
+  pTenantId?: string
+): Promise<string[]> {
+  const tenantId = pTenantId || await getTenantId()
 
   const { data: barber } = await supabase
     .from('barber_schedules')

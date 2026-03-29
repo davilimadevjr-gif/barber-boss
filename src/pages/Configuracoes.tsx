@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   Store, MapPin, Phone, Mail, Instagram, Globe, CreditCard,
-  Camera, Save, Upload, Power
+  Camera, Save, Upload, Power, Copy, ExternalLink
 } from "lucide-react";
 import { toast } from "sonner";
 import { useBarbershop } from "@/contexts/BarbershopContext";
 import { Switch } from "@/components/ui/switch";
+import { getTenantId } from "@/lib/supabaseHelpers";
 
 const defaultConfig = {
   name: "",
@@ -17,6 +18,7 @@ const defaultConfig = {
   instagram: "",
   website: "",
   description: "",
+  slug: "",
 };
 
 const initialPayments = [
@@ -45,6 +47,7 @@ const Configuracoes = () => {
         instagram: settings.instagram || "",
         website: settings.website || "",
         description: settings.description || "",
+        slug: settings.slug || "",
       });
       setIsOpen(settings.isOpen ?? true);
       setShowWebsite(settings.showWebsite ?? true);
@@ -60,9 +63,28 @@ const Configuracoes = () => {
   };
 
   const handleSave = async () => {
+    if (!config.name.trim()) {
+      toast.error("O nome da barbearia é obrigatório");
+      return;
+    }
+
+    if (config.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(config.email)) {
+      toast.error("E-mail inválido");
+      return;
+    }
+
+    const whatsappOnlyDigits = config.whatsapp.replace(/\D/g, "");
+    if (whatsappOnlyDigits && whatsappOnlyDigits.length < 10) {
+      toast.error("O WhatsApp deve ter pelo menos 10 dígitos");
+      return;
+    }
+
     try {
+      const slugNormalized = config.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-");
+      
       await updateSettings({
         ...config,
+        slug: slugNormalized,
         phone: config.whatsapp,
         isOpen,
         showWebsite,
@@ -85,6 +107,45 @@ const Configuracoes = () => {
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {/* Link da Vitrine */}
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-4 sm:p-6 border-primary/10 bg-primary/5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="font-display text-base sm:text-lg font-semibold flex items-center gap-2">
+              <Globe size={20} className="text-primary" /> Link da sua Vitrine
+            </h3>
+            <p className="text-xs text-muted-foreground mt-1 text-balance">
+              Compartilhe este link com seus clientes para que eles possam agendar online.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex-1 bg-secondary/50 px-3 py-2.5 rounded-lg border border-border text-[11px] sm:text-xs font-mono truncate max-w-[220px] sm:max-w-xs text-muted-foreground">
+              {window.location.origin}/cliente?b={config.slug || settings?.slug}
+            </div>
+            <button 
+              onClick={() => {
+                const link = `${window.location.origin}/cliente?b=${config.slug || settings?.slug}`;
+                navigator.clipboard.writeText(link);
+                toast.success("Link copiado!");
+              }}
+              className="p-2.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-all shadow-sm"
+              title="Copiar Link"
+            >
+              <Copy size={16} />
+            </button>
+            <a 
+              href={`/cliente?b=${config.slug || settings?.slug}`} 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="p-2.5 rounded-lg bg-secondary text-foreground border border-border hover:bg-secondary/80 transition-all"
+              title="Abrir Vitrine"
+            >
+              <ExternalLink size={16} />
+            </a>
+          </div>
+        </div>
+      </motion.div>
+
       {/* Status da Barbearia */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-4 sm:p-6">
         <h3 className="font-display text-base sm:text-lg font-semibold mb-4 flex items-center gap-2">
@@ -144,6 +205,26 @@ const Configuracoes = () => {
               className="w-full px-3 sm:px-4 py-2.5 rounded-lg bg-secondary border border-border focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all text-foreground text-sm resize-none"
             />
           </div>
+          <div className="md:col-span-2 bg-primary/5 p-4 rounded-xl border border-primary/10">
+            <label className="block text-xs sm:text-sm font-medium text-foreground/80 mb-1.5 flex items-center gap-1.5">
+              <Globe size={14} className="text-primary" /> Link Personalizado (Slug)
+            </label>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground text-sm font-mono hidden sm:inline">/cliente?b=</span>
+              <input
+                value={config.slug}
+                onChange={e => {
+                  const val = e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+                  updateField("slug", val);
+                }}
+                placeholder="ex: minha-barbearia"
+                className="flex-1 px-3 py-2.5 rounded-lg bg-secondary border border-border focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all text-foreground text-sm font-mono"
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-2">
+              Este é o nome que aparecerá no link da sua vitrine. Use apenas letras, números e hifens.
+            </p>
+          </div>
         </div>
       </motion.div>
 
@@ -165,30 +246,36 @@ const Configuracoes = () => {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   if (file.size > 2 * 1024 * 1024) return toast.error("O logo deve ter até 2MB");
-                  
-                  toast.loading("Enviando logo...");
+                  const loadingToast = toast.loading("Enviando logo...");
                   const fileExt = file.name.split('.').pop();
                   const fileName = `logo_${Date.now()}.${fileExt}`;
                   
-                  const { supabase } = await import('@/integrations/supabase/client');
-                  const { data: authData } = await supabase.auth.getUser();
-                  const tenantId = authData.user?.user_metadata?.tenant_id;
-                  
-                  if (!tenantId) return toast.error("Tenant ID não encontrado");
+                  try {
+                    const tenantId = await getTenantId();
+                    const { supabase } = await import('@/integrations/supabase/client');
+                    
+                    if (!tenantId) {
+                      toast.dismiss(loadingToast);
+                      return toast.error("Tenant ID não encontrado");
+                    }
 
-                  const filePath = `${tenantId}/${fileName}`;
-                  const { error } = await supabase.storage.from('logos').upload(filePath, file);
-                  
-                  if (error) {
-                    toast.dismiss();
-                    toast.error("Erro ao enviar logo");
-                    return;
+                    const filePath = `${tenantId}/${fileName}`;
+                    const { error } = await supabase.storage.from('logos').upload(filePath, file);
+                    
+                    if (error) {
+                      toast.dismiss(loadingToast);
+                      toast.error("Erro ao enviar logo");
+                      return;
+                    }
+                    
+                    const { data: { publicUrl } } = supabase.storage.from('logos').getPublicUrl(filePath);
+                    await updateSettings({ logo: publicUrl });
+                    toast.dismiss(loadingToast);
+                    toast.success("Logo atualizado!");
+                  } catch (err) {
+                    toast.dismiss(loadingToast);
+                    toast.error("Erro inesperado no upload");
                   }
-                  
-                  const { data: { publicUrl } } = supabase.storage.from('logos').getPublicUrl(filePath);
-                  updateSettings({ logo: publicUrl });
-                  toast.dismiss();
-                  toast.success("Logo atualizado! (Pode levar alguns minutos para os clientes verem)");
                 }}
               />
               {settings?.logo ? (
@@ -217,35 +304,41 @@ const Configuracoes = () => {
                   if (files.length === 0) return;
                   if ((settings?.photos?.length || 0) + files.length > 10) return toast.error("Máximo de 10 fotos no total");
                   
-                  toast.loading(`Enviando ${files.length} fotos...`);
-                  const { supabase } = await import('@/integrations/supabase/client');
-                  const { data: authData } = await supabase.auth.getUser();
-                  const tenantId = authData.user?.user_metadata?.tenant_id;
-                  
-                  if (!tenantId) return toast.error("Tenant ID não encontrado");
-
-                  const newPhotos = [...(settings?.photos || [])];
-                  let hasError = false;
-
-                  for (const file of files) {
-                    const fileExt = file.name.split('.').pop();
-                    const fileName = `photo_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-                    const filePath = `${tenantId}/${fileName}`;
+                  const loadingToast = toast.loading(`Enviando ${files.length} fotos...`);
+                  try {
+                    const tenantId = await getTenantId();
+                    const { supabase } = await import('@/integrations/supabase/client');
                     
-                    const { error } = await supabase.storage.from('photos').upload(filePath, file);
-                    if (error) {
-                      hasError = true;
-                      continue;
+                    if (!tenantId) {
+                      toast.dismiss(loadingToast);
+                      return toast.error("Tenant ID não encontrado");
                     }
-                    const { data: { publicUrl } } = supabase.storage.from('photos').getPublicUrl(filePath);
-                    newPhotos.push(publicUrl);
+
+                    const newPhotos = [...(settings?.photos || [])];
+                    let hasError = false;
+
+                    for (const file of files) {
+                      const fileExt = file.name.split('.').pop();
+                      const fileName = `photo_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+                      const filePath = `${tenantId}/${fileName}`;
+                      
+                      const { error } = await supabase.storage.from('photos').upload(filePath, file);
+                      if (error) {
+                        hasError = true;
+                        continue;
+                      }
+                      const { data: { publicUrl } } = supabase.storage.from('photos').getPublicUrl(filePath);
+                      newPhotos.push(publicUrl);
+                    }
+                    
+                    await updateSettings({ photos: newPhotos });
+                    toast.dismiss(loadingToast);
+                    if (hasError) toast.error("Algumas fotos falharam no upload");
+                    else toast.success("Fotos atualizadas!");
+                  } catch (err) {
+                    toast.dismiss(loadingToast);
+                    toast.error("Erro inesperado no upload");
                   }
-                  
-                  toast.dismiss();
-                  if (hasError) toast.error("Algumas fotos falharam no upload");
-                  else toast.success("Fotos e Carrossel atualizados!");
-                  
-                  updateSettings({ photos: newPhotos });
                 }}
               />
               <Camera size={28} className="text-muted-foreground mb-2" />

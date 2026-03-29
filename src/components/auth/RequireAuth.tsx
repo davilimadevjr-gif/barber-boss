@@ -31,9 +31,14 @@ const RequireAuth = ({ children, role }: RequireAuthProps) => {
   }
 
   if (role && user.role !== role) {
+    // ADMIN can access anything. CLiente cannot access admin routes.
+    if (user.role === "admin") {
+      return <>{children}</>;
+    }
+    
     // Redirect to appropriate area based on actual role
-    const target = user.role === "admin" ? "/dashboard" : "/cliente";
-    return <Navigate to={target} replace />;
+    // If we're here, it's NOT an admin and NOT the required role.
+    return <Navigate to="/cliente" replace />;
   }
 
   return <>{children}</>;

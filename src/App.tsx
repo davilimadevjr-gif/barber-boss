@@ -37,14 +37,7 @@ const App = () => (
               <Routes>
                 <Route path="/" element={<Login />} />
                 <Route path="/onboarding" element={<Onboarding />} />
-                <Route
-                  path="/cliente"
-                  element={
-                    <RequireAuth role="cliente">
-                      <ClienteApp />
-                    </RequireAuth>
-                  }
-                />
+                <Route path="/cliente" element={<ClienteApp />} />
                 <Route
                   path="/dashboard"
                   element={

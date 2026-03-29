@@ -852,6 +852,11 @@ export type Database = {
       }
       get_my_role: { Args: never; Returns: string }
       get_my_tenant_id: { Args: never; Returns: string }
+      get_my_client_id: { Args: never; Returns: string }
+      assign_client_to_tenant: {
+        Args: { p_profile_id: string; p_tenant_slug: string }
+        Returns: Json
+      }
       get_payment_breakdown: {
         Args: { p_date_from?: string; p_date_to?: string }
         Returns: {

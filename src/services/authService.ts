@@ -78,7 +78,8 @@ export async function signUp(
   name: string,
   role: 'admin' | 'cliente',
   phone?: string,
-  birthday?: string
+  birthday?: string,
+  barbershopSlug?: string
 ): Promise<User> {
   const dbRole = dbRoleFromFrontend(role)
 
@@ -98,14 +99,42 @@ export async function signUp(
   if (error) throw new Error(error.message)
   if (!data.user) throw new Error('Erro ao criar conta')
 
-  // Wait a moment for triggers to execute
+  // Wait for triggers to execute (handle_new_user creates profile)
   await new Promise(resolve => setTimeout(resolve, 1500))
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', data.user.id)
-    .single()
+  let tenantId: string | undefined
+
+  if (role === 'cliente') {
+    // Clients must provide a barbershop code to be linked to a tenant
+    if (!barbershopSlug) {
+      throw new Error('Informe o código da barbearia para se cadastrar como cliente')
+    }
+
+    // Assign client to the tenant using the secure RPC function
+    const { data: assignResult, error: assignError } = await supabase.rpc(
+      'assign_client_to_tenant',
+      { p_profile_id: data.user.id, p_tenant_slug: barbershopSlug }
+    )
+
+    if (assignError) throw new Error(assignError.message)
+
+    const result = assignResult as { success: boolean; error?: string; tenant_id?: string }
+    if (!result.success) {
+      throw new Error(result.error || 'Erro ao associar à barbearia')
+    }
+
+    tenantId = result.tenant_id
+  } else {
+    // For admins (owners), the trigger handle_owner_tenant_setup creates the tenant
+    // Wait a bit more for it to complete
+    await new Promise(resolve => setTimeout(resolve, 500))
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('tenant_id')
+      .eq('id', data.user.id)
+      .single()
+    tenantId = profile?.tenant_id || undefined
+  }
 
   return {
     id: data.user.id,
@@ -114,7 +143,7 @@ export async function signUp(
     email,
     role,
     initials: getInitials(name),
-    tenantId: profile?.tenant_id || undefined,
+    tenantId,
     birthday: birthday || undefined,
   }
 }

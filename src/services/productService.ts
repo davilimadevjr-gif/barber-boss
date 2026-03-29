@@ -110,7 +110,6 @@ export async function getActiveProducts(): Promise<Product[]> {
     .select('*')
     .eq('tenant_id', tenantId)
     .eq('is_active', true)
-    .gt('stock', 0)
     .order('name')
 
   if (error) throw new Error(error.message)

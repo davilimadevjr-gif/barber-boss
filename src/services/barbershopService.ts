@@ -2,8 +2,8 @@ import { supabase } from '@/integrations/supabase/client'
 import { getTenantId } from '@/lib/supabaseHelpers'
 import type { BarbershopSettings, DayHours } from '@/types'
 
-export async function getSettings(): Promise<BarbershopSettings> {
-  const tenantId = await getTenantId()
+export async function getSettings(pTenantId?: string): Promise<BarbershopSettings> {
+  const tenantId = pTenantId || await getTenantId()
   const { data, error } = await supabase
     .from('tenants')
     .select('*')
@@ -13,6 +13,7 @@ export async function getSettings(): Promise<BarbershopSettings> {
   if (error || !data) throw new Error('Configurações não encontradas')
 
   return {
+    slug: data.slug,
     name: data.name,
     slogan: data.slogan || '',
     address: data.address || '',
@@ -30,7 +31,6 @@ export async function getSettings(): Promise<BarbershopSettings> {
     showWebsite: data.show_website ?? true,
     logo: data.logo_url || undefined,
     photos: data.photos || [],
-    bannerImages: data.banner_images || [],
   }
 }
 
@@ -38,6 +38,7 @@ export async function updateSettings(settings: Partial<BarbershopSettings>): Pro
   const tenantId = await getTenantId()
 
   const update: Record<string, unknown> = {}
+  if (settings.slug !== undefined) update.slug = settings.slug?.trim().toLowerCase()
   if (settings.name !== undefined) update.name = settings.name
   if (settings.slogan !== undefined) update.slogan = settings.slogan
   if (settings.address !== undefined) update.address = settings.address
@@ -52,10 +53,8 @@ export async function updateSettings(settings: Partial<BarbershopSettings>): Pro
   if (settings.primaryColor !== undefined) update.primary_color = settings.primaryColor
   if (settings.storeEnabled !== undefined) update.store_enabled = settings.storeEnabled
   if (settings.isOpen !== undefined) update.is_open = settings.isOpen
-  if (settings.showWebsite !== undefined) update.show_website = settings.showWebsite
   if (settings.logo !== undefined) update.logo_url = settings.logo
   if (settings.photos !== undefined) update.photos = settings.photos
-  if (settings.bannerImages !== undefined) update.banner_images = settings.bannerImages
 
   const { error } = await supabase
     .from('tenants')
@@ -66,8 +65,8 @@ export async function updateSettings(settings: Partial<BarbershopSettings>): Pro
   return getSettings()
 }
 
-export async function getOperatingHours(): Promise<DayHours[]> {
-  const tenantId = await getTenantId()
+export async function getOperatingHours(pTenantId?: string): Promise<DayHours[]> {
+  const tenantId = pTenantId || await getTenantId()
   const { data, error } = await supabase
     .from('operating_hours')
     .select('*')
@@ -133,4 +132,24 @@ export async function togglePaymentMethod(id: string, enabled: boolean): Promise
     .eq('id', id)
 
   if (error) throw new Error(error.message)
+}
+
+export async function getServices(pTenantId?: string): Promise<{ id: string; name: string; duration: number; price: number; description: string; active: boolean }[]> {
+  const tenantId = pTenantId || await getTenantId()
+  const { data, error } = await supabase
+    .from('services')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .eq('is_active', true)
+    .order('name')
+
+  if (error) throw new Error(error.message)
+  return (data || []).map(s => ({
+    id: s.id,
+    name: s.name,
+    duration: s.duration || 30,
+    price: Number(s.price),
+    description: s.description || '',
+    active: s.is_active ?? true,
+  }))
 }

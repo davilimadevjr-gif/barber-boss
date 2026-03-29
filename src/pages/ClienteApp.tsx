@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useBarbershop } from "@/contexts/BarbershopContext";
 import { AnimatePresence } from "framer-motion";
-import { ArrowLeft, Home, ShoppingBag, ClipboardList, Calendar, History } from "lucide-react";
+import { ArrowLeft, Home, ShoppingBag, ClipboardList, History } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import HomeScreen from "@/components/cliente/HomeScreen";
 import ServicesScreen from "@/components/cliente/ServicesScreen";
@@ -18,8 +22,9 @@ import ErrorState from "@/components/shared/ErrorState";
 import { useAsync } from "@/hooks/useAsync";
 import { getActiveServices } from "@/services/serviceService";
 import { getBarbers } from "@/services/barberService";
-import { getAvailableSlots } from "@/services/appointmentService";
-import type { Service, Barber, Product } from "@/types";
+import { ensureClientProfile } from "@/services/appointmentService";
+import { getTenantIdBySlug } from "@/lib/supabaseHelpers";
+import type { Product, Service } from "@/types";
 
 type Tab = "home" | "store" | "orders" | "history";
 type Step = "home" | "services" | "barber" | "datetime" | "confirm";
@@ -33,12 +38,60 @@ const ClienteApp = () => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [selectedBarber, setSelectedBarber] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<number | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
-  const { data: services, isLoading: servicesLoading, error: servicesError, refetch: refetchServices } = useAsync(getActiveServices);
-  const { data: barbers } = useAsync(getBarbers);
-  const { data: slotsData } = useAsync(getAvailableSlots);
+  const { user } = useAuth();
+  const { setManualTenantId } = useBarbershop();
+  const [searchParams] = useSearchParams();
+  const [tenantId, setTenantId] = useState<string | null>(null);
+  const [isResolvingTenant, setIsResolvingTenant] = useState(true);
+  const [tenantError, setTenantError] = useState<string | null>(null);
+
+  const slug = searchParams.get("b");
+
+  // Resolve tenant ID from slug on mount
+  useEffect(() => {
+    async function resolveTenant() {
+      if (!slug) {
+        setTenantError("Nenhum código de barbearia fornecido.");
+        setIsResolvingTenant(false);
+        return;
+      }
+
+      try {
+        const id = await getTenantIdBySlug(slug);
+        setTenantId(id);
+        setManualTenantId(id);
+      } catch (err) {
+        setTenantError(err instanceof Error ? err.message : "Barbearia não encontrada.");
+      } finally {
+        setIsResolvingTenant(false);
+      }
+    }
+    resolveTenant();
+  }, [slug]);
+
+  const { data: services, isLoading: servicesLoading, error: servicesError, refetch: refetchServices } = useAsync<Service[]>(
+    () => getActiveServices(tenantId || undefined), 
+    [tenantId]
+  );
+  
+  const { data: barbers } = useAsync(
+    () => getBarbers(tenantId || undefined),
+    [tenantId]
+  );
+
+  // Ensure client record exists on mount (only if logged in)
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        ensureClientProfile(tenantId).catch(console.error);
+      }
+    };
+    if (tenantId) checkAuth();
+  }, [tenantId]);
 
   const activeServices = services || [];
   const activeBarbers = barbers || [];
@@ -62,9 +115,29 @@ const ClienteApp = () => {
     );
   };
 
+  const resetBookingFlow = () => {
+    setStep("home");
+    setSelectedServices([]);
+    setSelectedBarber(null);
+    setSelectedDate(null);
+    setSelectedTime(null);
+  };
+
   const goBack = () => {
     if (tab === "home" && stepIndex > 0) {
-      setStep(STEPS[stepIndex - 1] || "home");
+      const prevStep = STEPS[stepIndex - 1] || "home";
+      setStep(prevStep);
+      // Reset dependent selections when going back
+      if (prevStep === "services") {
+        setSelectedBarber(null);
+        setSelectedDate(null);
+        setSelectedTime(null);
+      } else if (prevStep === "barber") {
+        setSelectedDate(null);
+        setSelectedTime(null);
+      } else if (prevStep === "datetime") {
+        setSelectedTime(null);
+      }
     } else if (tab === "store") {
       if (storeStep === "checkout") setStoreStep("cart");
       else if (storeStep === "cart") setStoreStep("list");
@@ -83,6 +156,29 @@ const ClienteApp = () => {
     reviews: b.reviews,
     specialty: b.specialties.join(', '),
   }));
+
+  if (isResolvingTenant) {
+    return (
+      <div className="min-h-screen bg-background flex justify-center">
+        <div className="w-full max-w-md flex items-center justify-center">
+          <LoadingSpinner text="Identificando barbearia..." />
+        </div>
+      </div>
+    );
+  }
+
+  if (tenantError) {
+    return (
+      <div className="min-h-screen bg-background flex justify-center">
+        <div className="w-full max-w-md flex items-center justify-center p-4 text-center">
+          <div className="space-y-4">
+            <h1 className="text-xl font-bold text-destructive">Erro</h1>
+            <p className="text-muted-foreground">{tenantError}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (servicesLoading && tab === "home" && step === "home") {
     return (
@@ -156,39 +252,46 @@ const ClienteApp = () => {
             onNext={() => setStep("datetime")}
           />
         );
-      case "datetime":
-        return slotsData ? (
+      case "datetime": {
+        // Resolve the actual barber ID for available slots
+        const barberId = selectedBarber && selectedBarber !== "0"
+          ? selectedBarber
+          : activeBarbers[0]?.id || "";
+
+        return (
           <DateTimeScreen
             key="datetime"
-            dates={slotsData.dates}
-            timeSlots={slotsData.timeSlots}
-            unavailable={slotsData.unavailable}
+            tenantId={tenantId}
+            barberId={barberId}
+            serviceDuration={totalDuration}
             selectedDate={selectedDate}
             selectedTime={selectedTime}
-            onSelectDate={setSelectedDate}
-            onSelectTime={setSelectedTime}
+            onSelectDate={(d) => setSelectedDate(d)}
+            onSelectTime={(t) => setSelectedTime(t)}
             onNext={() => setStep("confirm")}
           />
-        ) : null;
-      case "confirm":
+        );
+      }
+      case "confirm": {
+        const barberForConfirm = barbersMapped.find((b) => b.id === selectedBarber);
+        const selectedServiceObjects = activeServices
+          .filter((s) => selectedServices.includes(s.id))
+          .map(s => ({ id: s.id, name: s.name, price: s.price, duration: s.duration }));
+
         return (
           <ConfirmScreen
             key="confirm"
-            services={activeServices.filter((s) => selectedServices.includes(s.id)).map(s => ({ id: s.id, name: s.name, price: s.price, duration: s.duration }))}
-            barber={barbersMapped.find((b) => b.id === selectedBarber)}
-            date={slotsData?.dates.find((d) => d.date === selectedDate)}
+            tenantId={tenantId}
+            services={selectedServiceObjects}
+            barber={barberForConfirm}
+            date={selectedDate}
             time={selectedTime}
             total={totalPrice}
             duration={totalDuration}
-            onConfirm={() => {
-              setStep("home");
-              setSelectedServices([]);
-              setSelectedBarber(null);
-              setSelectedDate(null);
-              setSelectedTime(null);
-            }}
+            onConfirm={resetBookingFlow}
           />
         );
+      }
       default:
         return <HomeScreen key="home" services={activeServices} onBook={() => setStep("services")} />;
     }
@@ -231,8 +334,10 @@ const ClienteApp = () => {
             {[
               { id: "home" as Tab, icon: Home, label: "Início" },
               { id: "store" as Tab, icon: ShoppingBag, label: "Loja" },
-              { id: "orders" as Tab, icon: ClipboardList, label: "Pedidos" },
-              { id: "history" as Tab, icon: History, label: "Histórico" },
+              ...(user ? [
+                { id: "orders" as Tab, icon: ClipboardList, label: "Pedidos" },
+                { id: "history" as Tab, icon: History, label: "Histórico" },
+              ] : []),
             ].map((item) => (
               <button
                 key={item.id}

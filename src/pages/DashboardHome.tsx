@@ -41,8 +41,8 @@ const DashboardHome = () => {
         const [statsData, aptsData, popRes, occRes, perfRes] = await Promise.all([
           fetchDashboardStats(period.from, period.to),
           fetchCompletedAppointments(period),
-          fetchServicePopularity(),
-          fetchHourlyOccupation(new Date()), // occupation is daily, defaulting to today
+          fetchServicePopularity(period),
+          fetchHourlyOccupation(period),
           fetchBarberPerformance(period),
         ]);
         setStats(statsData);
@@ -66,7 +66,10 @@ const DashboardHome = () => {
   }, [appointments, period]);
 
   const totalRevenue = stats?.total_revenue ?? 0;
+  const projectedRevenue = stats?.projected_revenue ?? 0;
   const totalAppointments = stats?.completed_appointments ?? 0;
+  const totalClients = stats?.total_clients ?? 0;
+  const pendingOrders = stats?.pending_orders ?? 0;
   const riskCount = stats?.risk_clients ?? 0;
   const birthdayCount = stats?.birthday_clients_this_month ?? 0;
 
@@ -90,7 +93,13 @@ const DashboardHome = () => {
         </span>
       </div>
 
-      <DashboardStats appointmentCount={totalAppointments} revenue={totalRevenue} />
+      <DashboardStats 
+        appointmentCount={totalAppointments} 
+        revenue={totalRevenue} 
+        projectedRevenue={projectedRevenue}
+        totalClients={totalClients}
+        pendingOrders={pendingOrders}
+      />
 
       <BossInsights
         riskCount={riskCount}

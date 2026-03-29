@@ -11,8 +11,12 @@ import { ptBR } from "date-fns/locale";
 
 const CutHistoryScreen = () => {
   const { user } = useAuth();
-  // Using user.id to fetch their own history
-  const { data: history, isLoading } = useAsync(() => getClientCutHistory(user?.id || ''));
+  
+  const { data: history, isLoading } = useAsync(async () => {
+    const { getMyClientId } = await import("@/services/appointmentService");
+    const id = await getMyClientId();
+    return id ? getClientCutHistory(id) : [];
+  });
 
   if (isLoading) return <LoadingSpinner text="Carregando histórico..." />;
 

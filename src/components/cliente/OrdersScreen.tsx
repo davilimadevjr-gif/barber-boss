@@ -13,9 +13,11 @@ const statusLabel = (s: Order["status"]) => {
   const map: Record<Order["status"], string> = {
     awaiting_payment: "Aguardando",
     paid: "Pago",
+    preparing: "Preparando",
     ready: "Pronto",
     delivered: "Entregue",
     cancelled: "Cancelado",
+    no_show: "Não compareceu",
   };
   return map[s];
 };
@@ -23,16 +25,23 @@ const statusLabel = (s: Order["status"]) => {
 const statusVariant = (s: Order["status"]) => {
   switch (s) {
     case "awaiting_payment": return "pending" as const;
-    case "paid": case "ready": return "confirmed" as const;
+    case "paid": return "confirmed" as const;
+    case "preparing": return "pending" as const;
+    case "ready": return "confirmed" as const;
     case "delivered": return "completed" as const;
     case "cancelled": return "cancelled" as const;
+    case "no_show": return "cancelled" as const;
     default: return "pending" as const;
   }
 };
 
 const OrdersScreen = () => {
   const { user } = useAuth();
-  const { data: orders, isLoading } = useAsync(() => getOrdersByClient(user?.id || ""));
+  const { data: orders, isLoading } = useAsync(async () => {
+    const { getMyClientId } = await import("@/services/appointmentService");
+    const id = await getMyClientId();
+    return id ? getOrdersByClient(id) : [];
+  });
 
   if (isLoading) return <LoadingSpinner text="Carregando pedidos..." />;
 

@@ -72,7 +72,7 @@ const DashboardCharts = ({ data, servicePop, hourlyOcc, barberPerf }: DashboardC
         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 mt-2">
           {servicePopularity.map((entry) => {
             const total = servicePopularity.reduce((s, e) => s + e.value, 0);
-            const pct = Math.round((entry.value / total) * 100);
+            const pct = total > 0 ? Math.round((entry.value / total) * 100) : 0;
             return (
               <div key={entry.name} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />

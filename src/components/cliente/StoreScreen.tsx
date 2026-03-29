@@ -22,7 +22,7 @@ const StoreScreen = ({ onViewCart, onViewProduct }: StoreScreenProps) => {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("Todos");
 
-  const activeProducts = (products || []).filter((p) => p.active && p.stock > 0);
+  const activeProducts = products || [];
   const allCategories = ["Todos", ...(categories || [])];
 
   const filtered = activeProducts.filter((p) => {
@@ -114,10 +114,18 @@ const StoreScreen = ({ onViewCart, onViewProduct }: StoreScreenProps) => {
                 <h3 className="text-sm font-semibold truncate">{product.name}</h3>
                 <p className="text-xs text-muted-foreground line-clamp-1">{product.category}</p>
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-primary text-sm">R$ {product.price.toFixed(2)}</span>
+                  <div className="flex flex-col">
+                    <span className="font-bold text-primary text-sm">R$ {product.price.toFixed(2)}</span>
+                    {product.stock <= 0 && (
+                      <span className="text-[10px] text-destructive font-medium uppercase">Indisponível</span>
+                    )}
+                  </div>
                   <button
-                    onClick={(e) => { e.stopPropagation(); handleQuickAdd(product); }}
-                    className="w-8 h-8 rounded-full gold-gradient flex items-center justify-center text-primary-foreground hover:opacity-90 transition-opacity"
+                    onClick={(e) => { e.stopPropagation(); if (product.stock > 0) handleQuickAdd(product); }}
+                    disabled={product.stock <= 0}
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-primary-foreground transition-all ${
+                      product.stock > 0 ? "gold-gradient hover:opacity-90" : "bg-muted cursor-not-allowed opacity-50"
+                    }`}
                   >
                     <Plus size={16} />
                   </button>

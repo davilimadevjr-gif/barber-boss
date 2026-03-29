@@ -85,6 +85,8 @@ export interface DashboardStats {
   risk_clients: number
   birthday_clients_this_month: number
   active_barbers: number
+  projected_revenue: number
+  pending_orders: number
 }
 
 export async function fetchDashboardStats(dateFrom?: Date, dateTo?: Date): Promise<DashboardStats> {
@@ -95,7 +97,11 @@ export async function fetchDashboardStats(dateFrom?: Date, dateTo?: Date): Promi
   const { data, error } = await supabase.rpc('get_dashboard_stats', params)
   if (error) throw new Error(error.message)
 
-  const stats = data as unknown as DashboardStats
+  const stats = (data as unknown) as DashboardStats
+  if (!stats) return {
+    total_appointments: 0, completed_appointments: 0, total_revenue: 0, total_expenses: 0, total_clients: 0, risk_clients: 0,
+    birthday_clients_this_month: 0, active_barbers: 0, projected_revenue: 0, pending_orders: 0
+  }
   return {
     total_appointments: stats.total_appointments || 0,
     completed_appointments: stats.completed_appointments || 0,
@@ -105,6 +111,8 @@ export async function fetchDashboardStats(dateFrom?: Date, dateTo?: Date): Promi
     risk_clients: stats.risk_clients || 0,
     birthday_clients_this_month: stats.birthday_clients_this_month || 0,
     active_barbers: stats.active_barbers || 0,
+    projected_revenue: Number(stats.projected_revenue) || 0,
+    pending_orders: stats.pending_orders || 0,
   }
 }
 
@@ -123,18 +131,23 @@ export async function fetchPaymentBreakdown(dateFrom?: Date, dateTo?: Date) {
   }))
 }
 
-export async function fetchServicePopularity() {
+export async function fetchServicePopularity(range: DateRange) {
   const tenantId = await getTenantId()
-  const { data, error } = await supabase.rpc('get_service_popularity', { p_tenant_id: tenantId })
+  const { data, error } = await (supabase as any).rpc('get_service_popularity', { 
+    p_tenant_id: tenantId,
+    p_date_from: range.from.toISOString().split('T')[0],
+    p_date_to: range.to.toISOString().split('T')[0]
+  })
   if (error) throw new Error(error.message)
   return data as { name: string, value: number }[]
 }
 
-export async function fetchHourlyOccupation(date: Date) {
+export async function fetchHourlyOccupation(range: DateRange) {
   const tenantId = await getTenantId()
-  const { data, error } = await supabase.rpc('get_hourly_occupation', {
+  const { data, error } = await (supabase as any).rpc('get_hourly_occupation', {
     p_tenant_id: tenantId,
-    p_date: date.toISOString().split('T')[0]
+    p_date_from: range.from.toISOString().split('T')[0],
+    p_date_to: range.to.toISOString().split('T')[0]
   })
   if (error) throw new Error(error.message)
   return data as { hora: string, taxa: number }[]
@@ -142,7 +155,7 @@ export async function fetchHourlyOccupation(date: Date) {
 
 export async function fetchBarberPerformance(range: DateRange) {
   const tenantId = await getTenantId()
-  const { data, error } = await supabase.rpc('get_barber_performance', {
+  const { data, error } = await (supabase as any).rpc('get_barber_performance', {
     p_tenant_id: tenantId,
     p_start: range.from.toISOString().split('T')[0],
     p_end: range.to.toISOString().split('T')[0]

@@ -32,7 +32,7 @@ const HomeScreen = ({ services, onBook }: HomeScreenProps) => {
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
 
-  const photos = settings?.bannerImages || [];
+  const photos = settings?.photos || [];
   const hasPhotos = photos.length > 0;
   const showControls = photos.length > 1;
   const slogan = settings?.slogan || '';
@@ -240,7 +240,11 @@ const HomeScreen = ({ services, onBook }: HomeScreenProps) => {
               }}
             >
               <div className="w-full h-full gold-gradient flex items-center justify-center">
-                <img src={logo} alt="Logo" className="w-9 h-9 object-contain" />
+                <img 
+                  src={settings?.logo || logo} 
+                  alt="Logo" 
+                  className={settings?.logo ? "w-full h-full object-cover" : "w-9 h-9 object-contain"} 
+                />
               </div>
             </div>
             <div className="flex-1 min-w-0">

@@ -44,10 +44,24 @@ const Servicos = () => {
   };
 
   const handleSave = async () => {
-    if (!form.name.trim() || !form.price) {
-      toast.error("Nome e preço são obrigatórios");
+    if (!form.name.trim()) {
+      toast.error("Nome do serviço é obrigatório");
       return;
     }
+    
+    const priceNum = Number(form.price);
+    const durationNum = Number(form.duration);
+
+    if (isNaN(priceNum) || priceNum <= 0) {
+      toast.error("O preço deve ser um valor válido positivo");
+      return;
+    }
+
+    if (isNaN(durationNum) || durationNum <= 0) {
+      toast.error("A duração deve ser um valor válido em minutos");
+      return;
+    }
+
     try {
       if (editingService) {
         await updateService(editingService.id, {

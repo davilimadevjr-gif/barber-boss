@@ -9,7 +9,8 @@ let cachedTenantId: string | null = null
 export async function getTenantId(): Promise<string> {
   if (cachedTenantId) return cachedTenantId
 
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { session } } = await supabase.auth.getSession()
+  const user = session?.user
   if (!user) throw new Error('Não autenticado')
 
   const { data, error } = await supabase
@@ -21,6 +22,29 @@ export async function getTenantId(): Promise<string> {
   if (error || !data?.tenant_id) throw new Error('Tenant não encontrado')
   cachedTenantId = data.tenant_id
   return cachedTenantId
+}
+
+export async function getBarbers(pTenantId?: string): Promise<Barber[]> {
+  const tenantId = pTenantId || await getTenantId()
+  const { data, error } = await supabase
+    .from('barbers')
+    .select('*')
+    .eq('tenant_id', tenantId)
+    .order('name')
+
+  if (error) throw new Error(error.message)
+  return (data || []).map(mapBarber)
+}
+
+export async function getTenantIdBySlug(slug: string): Promise<string> {
+  const { data, error } = await supabase
+    .from('tenants')
+    .select('id')
+    .eq('slug', slug.trim().toLowerCase())
+    .single()
+
+  if (error || !data) throw new Error('Barbearia não encontrada')
+  return data.id
 }
 
 export function clearTenantCache() {

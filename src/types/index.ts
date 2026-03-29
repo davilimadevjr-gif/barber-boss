@@ -123,6 +123,7 @@ export interface OrderItem {
 }
 
 export interface BarbershopSettings {
+  slug: string
   name: string
   slogan: string
   address: string
@@ -140,7 +141,6 @@ export interface BarbershopSettings {
   showWebsite: boolean
   logo?: string
   photos: string[]
-  bannerImages: string[]
 }
 
 export interface DayHours {

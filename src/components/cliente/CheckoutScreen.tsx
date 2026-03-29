@@ -30,8 +30,18 @@ const CheckoutScreen = ({ onComplete }: CheckoutScreenProps) => {
     }
     setSubmitting(true);
     try {
+      // Resolve the correct client_id from the clients table
+      const { getMyClientId } = await import("@/services/appointmentService");
+      const clientId = await getMyClientId();
+
+      if (!clientId) {
+        toast.error("Perfil de cliente não encontrado. Tente novamente em instantes.");
+        setSubmitting(false);
+        return;
+      }
+
       await createOrder({
-        clientId: user?.id || "",
+        clientId,
         items: items.map((i) => ({
           productId: i.productId,
           quantity: i.quantity,
@@ -42,7 +52,8 @@ const CheckoutScreen = ({ onComplete }: CheckoutScreenProps) => {
       });
       clearCart();
       setSuccess(true);
-    } catch {
+    } catch (err) {
+      console.error(err);
       toast.error("Erro ao criar pedido");
     } finally {
       setSubmitting(false);

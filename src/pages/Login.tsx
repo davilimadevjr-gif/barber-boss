@@ -26,6 +26,7 @@ const Login = () => {
   const [regBirthday, setRegBirthday] = useState("");
   const [regPassword, setRegPassword] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
+  const [regBarbershopCode, setRegBarbershopCode] = useState("");
 
   // Forgot password
   const [forgotEmail, setForgotEmail] = useState("");
@@ -72,6 +73,10 @@ const Login = () => {
       toast.error("Preencha os campos obrigatórios");
       return;
     }
+    if (role === "cliente" && !regBarbershopCode.trim()) {
+      toast.error("Informe o código da barbearia");
+      return;
+    }
     if (regPassword.length < 6) {
       toast.error("A senha deve ter pelo menos 6 caracteres");
       return;
@@ -83,7 +88,7 @@ const Login = () => {
 
     try {
       setIsSubmitting(true);
-      await register(regEmail, regPassword, regName, role, regPhone, regBirthday);
+      await register(regEmail, regPassword, regName, role, regPhone, regBirthday, role === "cliente" ? regBarbershopCode.trim() : undefined);
       toast.success("Conta criada com sucesso! 🎉");
       navigate(role === "admin" ? "/onboarding" : "/cliente");
     } catch (err: unknown) {
@@ -424,6 +429,30 @@ const Login = () => {
                     <p className="text-xs text-muted-foreground bg-primary/5 rounded-lg px-3 py-2 border border-primary/10">
                       🎉 Informe seu aniversário e receba uma surpresa especial no seu dia!
                     </p>
+                  )}
+
+                  {/* Barbershop code - only for clients */}
+                  {role === "cliente" && (
+                    <div>
+                      <label className="block text-sm font-medium text-foreground mb-1.5">
+                        Código da Barbearia <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground text-base">✂️</span>
+                        <input
+                          type="text"
+                          value={regBarbershopCode}
+                          onChange={(e) => setRegBarbershopCode(e.target.value)}
+                          className={inputClass}
+                          placeholder="Ex: barbeiro-joao"
+                          id="register-barbershop-code"
+                          required
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Peça o código ao seu barbeiro para se vincular à barbearia dele.
+                      </p>
+                    </div>
                   )}
 
                   {/* Password */}

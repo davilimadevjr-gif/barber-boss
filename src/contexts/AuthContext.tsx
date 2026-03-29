@@ -15,7 +15,8 @@ interface AuthContextType {
     name: string,
     role: 'admin' | 'cliente',
     phone?: string,
-    birthday?: string
+    birthday?: string,
+    barbershopSlug?: string
   ) => Promise<void>
 }
 
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           clearTenantCache()
         }
       } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+        clearTenantCache();
         const currentUser = await getCurrentUser()
         if (mounted) {
           setUser(currentUser)
@@ -88,9 +90,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     name: string,
     role: 'admin' | 'cliente',
     phone?: string,
-    birthday?: string
+    birthday?: string,
+    barbershopSlug?: string
   ) => {
-    const newUser = await signUp(email, password, name, role, phone, birthday)
+    const newUser = await signUp(email, password, name, role, phone, birthday, barbershopSlug)
     setUser(newUser)
     if (newUser.tenantId) setTenantCache(newUser.tenantId)
   }, [])

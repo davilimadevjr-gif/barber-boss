@@ -4,6 +4,7 @@ import { getSettings, updateSettings as updateSettingsService } from '@/services
 import type { BarbershopSettings } from '@/types'
 
 const defaultSettings: BarbershopSettings = {
+  slug: '',
   name: 'Minha Barbearia',
   slogan: '',
   address: '',
@@ -20,7 +21,6 @@ const defaultSettings: BarbershopSettings = {
   isOpen: true,
   showWebsite: true,
   photos: [],
-  bannerImages: [],
 }
 
 interface BarbershopContextType {
@@ -28,6 +28,7 @@ interface BarbershopContextType {
   isLoading: boolean
   updateSettings: (updates: Partial<BarbershopSettings>) => Promise<void>
   refreshSettings: () => Promise<void>
+  setManualTenantId: (id: string) => void
 }
 
 const BarbershopContext = createContext<BarbershopContextType | undefined>(undefined)
@@ -36,9 +37,12 @@ export function BarbershopProvider({ children }: { children: React.ReactNode }) 
   const { user } = useAuth()
   const [settings, setSettings] = useState<BarbershopSettings>(defaultSettings)
   const [isLoading, setIsLoading] = useState(true)
+  const [manualTenantId, setManualTenantId] = useState<string | null>(null)
+
+  const effectiveTenantId = manualTenantId || user?.tenantId
 
   const refreshSettings = useCallback(async () => {
-    if (!user?.tenantId) {
+    if (!effectiveTenantId) {
       setSettings(defaultSettings)
       setIsLoading(false)
       return
@@ -46,14 +50,14 @@ export function BarbershopProvider({ children }: { children: React.ReactNode }) 
 
     try {
       setIsLoading(true)
-      const data = await getSettings()
+      const data = await getSettings(effectiveTenantId)
       setSettings(data)
     } catch (err) {
       console.error('Erro ao carregar configurações:', err)
     } finally {
       setIsLoading(false)
     }
-  }, [user?.tenantId])
+  }, [effectiveTenantId])
 
   useEffect(() => {
     refreshSettings()
@@ -70,7 +74,13 @@ export function BarbershopProvider({ children }: { children: React.ReactNode }) 
   }, [])
 
   return (
-    <BarbershopContext.Provider value={{ settings, isLoading, updateSettings: handleUpdateSettings, refreshSettings }}>
+    <BarbershopContext.Provider value={{ 
+      settings, 
+      isLoading, 
+      updateSettings: handleUpdateSettings, 
+      refreshSettings,
+      setManualTenantId
+    }}>
       {children}
     </BarbershopContext.Provider>
   )

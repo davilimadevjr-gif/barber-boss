@@ -53,6 +53,17 @@ const Equipe = () => {
       toast.error("Nome é obrigatório");
       return;
     }
+
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      toast.error("E-mail inválido");
+      return;
+    }
+
+    if (form.phone && form.phone.replace(/\D/g, "").length < 10) {
+      toast.error("Telefone deve ter pelo menos 10 dígitos");
+      return;
+    }
+
     const specs = form.specialties.split(",").map(s => s.trim()).filter(Boolean);
     const initials = form.name.split(" ").map(w => w[0]).join("").toUpperCase().slice(0, 2);
 
@@ -64,14 +75,12 @@ const Equipe = () => {
           phone: form.phone,
           email: form.email,
           specialties: specs,
-          initials,
           photo: form.photo || editingBarber.photo,
         });
         toast.success("Profissional atualizado!");
       } else {
         await createBarber({
           name: form.name,
-          initials,
           role: form.role,
           phone: form.phone,
           email: form.email,
