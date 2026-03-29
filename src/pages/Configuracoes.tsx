@@ -119,29 +119,37 @@ const Configuracoes = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex-1 bg-secondary/50 px-3 py-2.5 rounded-lg border border-border text-[11px] sm:text-xs font-mono truncate max-w-[220px] sm:max-w-xs text-muted-foreground">
-              {window.location.origin}/cliente?b={config.slug || settings?.slug}
-            </div>
-            <button 
-              onClick={() => {
-                const link = `${window.location.origin}/cliente?b=${config.slug || settings?.slug}`;
-                navigator.clipboard.writeText(link);
-                toast.success("Link copiado!");
-              }}
-              className="p-2.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-all shadow-sm"
-              title="Copiar Link"
-            >
-              <Copy size={16} />
-            </button>
-            <a 
-              href={`/cliente?b=${config.slug || settings?.slug}`} 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="p-2.5 rounded-lg bg-secondary text-foreground border border-border hover:bg-secondary/80 transition-all"
-              title="Abrir Vitrine"
-            >
-              <ExternalLink size={16} />
-            </a>
+            {!(config.slug || settings?.slug) ? (
+              <div className="flex-1 bg-destructive/10 px-3 py-2.5 rounded-lg border border-destructive/20 text-[11px] sm:text-xs text-destructive font-medium">
+                Configure e salve seu "Link Personalizado" abaixo primeiro para liberar o acesso da página.
+              </div>
+            ) : (
+              <>
+                <div className="flex-1 bg-secondary/50 px-3 py-2.5 rounded-lg border border-border text-[11px] sm:text-xs font-mono truncate max-w-[220px] sm:max-w-xs text-muted-foreground">
+                  {window.location.origin}/cliente?b={config.slug || settings?.slug}
+                </div>
+                <button 
+                  onClick={() => {
+                    const link = `${window.location.origin}/cliente?b=${config.slug || settings?.slug}`;
+                    navigator.clipboard.writeText(link);
+                    toast.success("Link copiado!");
+                  }}
+                  className="p-2.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-all shadow-sm"
+                  title="Copiar Link"
+                >
+                  <Copy size={16} />
+                </button>
+                <a 
+                  href={`/cliente?b=${config.slug || settings?.slug}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="p-2.5 rounded-lg bg-secondary text-foreground border border-border hover:bg-secondary/80 transition-all"
+                  title="Abrir Vitrine"
+                >
+                  <ExternalLink size={16} />
+                </a>
+              </>
+            )}
           </div>
         </div>
       </motion.div>
