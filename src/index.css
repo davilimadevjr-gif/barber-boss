@@ -146,3 +146,6 @@ position: absolute !important;
 z-index: -9999 !important;
 }
 
+
+body { overflow-x: hidden; width: 100vw; }
+

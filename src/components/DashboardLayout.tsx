@@ -123,10 +123,15 @@ const DashboardLayout = () => {
         <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md border-b border-border px-4 lg:px-8 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <button onClick={() => setSidebarOpen(true)} aria-label="Abrir menu" className="lg:hidden text-foreground p-1">
-                <Menu size={22} />
+              <button 
+                onClick={() => setSidebarOpen(true)} 
+                aria-label="Abrir menu" 
+                className="lg:hidden flex items-center justify-center p-2.5 -ml-2 text-foreground relative z-50 rounded-lg active:bg-secondary/80 transition-colors"
+                style={{ WebkitTapHighlightColor: 'transparent' }}
+              >
+                <Menu size={26} />
               </button>
-              <img src={logo} alt="BarberBoss" className="w-6 h-6 lg:hidden" />
+              <img src={logo} alt="BarberBoss" className="w-6 h-6 lg:hidden ml-1" />
               <h1 className="font-display text-lg lg:text-xl font-semibold truncate">
                 {navItems.find(n => isActive(n.path))?.label || "Dashboard"}
               </h1>
